@@ -1,2 +1,0 @@
-{% macro dot(status) %}<span class="dot st-{{ status|lower|replace(' ','-') }}"></span>{{ status }}{% endmacro %}
-{% macro pulse(results) %}<span class="pulse" aria-label="Last {{ results|length }} checks">{% for r in results %}<i class="{{ '' if r.ok else 'f' }}" title="{{ r.ts|fmt }}: {{ 'passed' if r.ok else 'failed' }}{% if r.duration_ms is not none %}, {{ r.duration_ms }} ms{% endif %}"></i>{% endfor %}{% for _ in range(48 - results|length) %}<i class="e"></i>{% endfor %}</span>{% endmacro %}
