@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% from "_macros.html" import dot %}{% block title %}Applications - Sentinel{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Applications</h1><p class="sub">Each application and environment is its own Testing Scheme.</p></div><a class="btn" href="/schemes/new">Add application</a></div>
+{% if rows %}<div class="scroll"><table class="grid"><thead><tr><th>Application</th><th>Environment</th><th>Connection</th><th>Monitors passing</th><th>Open incidents</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a href="/schemes/{{ r.s.id }}">{{ r.s.name }}</a><div class="sub">{{ r.s.app_name }}, {{ r.s.app_type|lower }}</div></td>
+<td>{{ r.s.environment }}</td><td>{{ dot(r.s.status) }}<div class="sub">last signal {{ r.s.last_heartbeat|ago }}</div></td>
+<td>{{ r.passing }} of {{ r.monitors }}</td><td>{{ r.open }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="panel"><h3>Connect your first application</h3><p>Create a Testing Scheme to get a connection key. Then install the SDK, or run the Remote Access Agent next to an app that is already built.</p><a class="btn" href="/schemes/new">Add application</a></div>{% endif %}
+{% endblock %}

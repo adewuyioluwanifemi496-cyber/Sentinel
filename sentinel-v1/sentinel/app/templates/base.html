@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Sentinel{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css"></head>
+<body>
+{% if user %}<header class="top"><a class="brand" href="/">Sentinel</a>
+<nav><a href="/">Applications</a><form method="post" action="/logout"><button class="link">Sign out</button></form></nav></header>{% endif %}
+<main>{% if error %}<div class="banner" role="alert">{{ error }}</div>{% endif %}{% block content %}{% endblock %}</main>
+</body></html>

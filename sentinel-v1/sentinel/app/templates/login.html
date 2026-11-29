@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}{{ 'Create account' if mode == 'signup' else 'Sign in' }} - Sentinel{% endblock %}
+{% block content %}<div class="auth">
+<h1>Sentinel</h1><p class="sub">Know when your application breaks, understand why, and verify that it works.</p>
+{% if mode == 'signup' and not signup_open %}<p>Sign-ups are closed on this server. <a href="/login">Sign in</a></p>
+{% else %}
+<form method="post" action="/{{ mode }}">
+<label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required>
+<label for="password">Password</label><input id="password" name="password" type="password" minlength="8" autocomplete="{{ 'new-password' if mode == 'signup' else 'current-password' }}" required>
+<p><button>{{ 'Create account' if mode == 'signup' else 'Sign in' }}</button></p></form>
+<p class="sub">{% if mode == 'signup' %}Have an account? <a href="/login">Sign in</a>{% else %}New here? <a href="/signup">Create an account</a>{% endif %}</p>
+{% endif %}</div>{% endblock %}

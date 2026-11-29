@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Add application - Sentinel{% endblock %}
+{% block content %}<h1>Add application</h1><p class="sub">This creates a Testing Scheme and a 40-character connection key.</p>
+<form method="post" action="/schemes" class="panel">
+<div class="row"><div><label for="name">Scheme name</label><input id="name" name="name" required maxlength="120" placeholder="ShopFlow staging"></div>
+<div><label for="app_name">Application name</label><input id="app_name" name="app_name" required maxlength="120" placeholder="ShopFlow"></div></div>
+<div class="row"><div><label for="app_type">Application type</label><select id="app_type" name="app_type"><option>Web</option><option>Mobile</option></select></div>
+<div><label for="environment">Environment</label><select id="environment" name="environment"><option>Production</option><option>Staging</option><option>Development</option></select></div></div>
+<label for="base_url">Public base URL (optional)</label><input id="base_url" name="base_url" placeholder="https://staging.example.com">
+<p class="sub">Leave this empty if the app only runs on your machine; the Remote Access Agent will tunnel to it.</p>
+<label for="description">Description (optional)</label><textarea id="description" name="description" rows="2"></textarea>
+<p><button>Create Testing Scheme</button></p></form>{% endblock %}
