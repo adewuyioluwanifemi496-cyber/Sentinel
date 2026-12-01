@@ -1,4 +1,5 @@
 """Customer dashboard (server-rendered)."""
+import asyncio
 import csv
 import io
 import json
@@ -206,13 +207,13 @@ def scheme_create(request: Request, name: str = Form(...), app_type: str = Form(
         db.add(Monitor(scheme_id=s.id, name="Home page", target="/", expected_status=200, max_ms=3000, interval_seconds=60))
         db.commit()
     log(db, user, "Application created", f"{s.name} ({s.environment})", s.id)
-    return page(request, "connect.html", user, s=s, key=key, regenerated=False, starter=bool(s.base_url), current_sid=s.id)
+    return page(request, "connect.html", user, s=s, key=key, regenerated=False, starter=bool(s.base_url), current_sid=s.id, tab="connect")
 
 
 @router.get("/schemes/{sid}/connect")
 def connect_help(sid: int, request: Request, user: User = Depends(get_user), db: Session = Depends(get_db)):
     s = own_scheme(db, user, sid)
-    return page(request, "connect.html", user, s=s, key=None, regenerated=False, starter=False, current_sid=sid)
+    return page(request, "connect.html", user, s=s, key=None, regenerated=False, starter=False, current_sid=sid, tab="connect")
 
 
 @router.get("/schemes/{sid}/status.json")
@@ -265,6 +266,9 @@ def scheme_page(sid: int, request: Request, tab: str = "overview", level: str = 
         ctx["chart_max"] = max([d for d in series if d is not None], default=None)
         ctx["open_count"] = db.query(Incident).filter(Incident.scheme_id == sid, Incident.status != "Resolved").count()
         ctx["recent_incidents"] = db.query(Incident).filter(Incident.scheme_id == sid).order_by(Incident.last_seen.desc()).limit(5).all()
+    elif tab == "monitors":
+        for m in monitors:
+            m.last = db.query(CheckResult).filter(CheckResult.monitor_id == m.id).order_by(CheckResult.ts.desc()).first()
     elif tab == "executions":
         names = {m.id: m.name for m in monitors}
         rows = []
@@ -299,7 +303,7 @@ def regenerate_key(sid: int, request: Request, user: User = Depends(get_user), d
     s.status = "Suspended" if s.suspended else "Pending"
     db.commit()
     log(db, user, "Key regenerated", "The previous key no longer works", sid)
-    return page(request, "connect.html", user, s=s, key=key, regenerated=True, starter=False, current_sid=sid)
+    return page(request, "connect.html", user, s=s, key=key, regenerated=True, starter=False, current_sid=sid, tab="connect")
 
 
 @router.post("/schemes/{sid}/suspend")
@@ -416,6 +420,15 @@ def monitor_delete(sid: int, mid: int, user: User = Depends(get_user), db: Sessi
     db.commit()
     log(db, user, "Monitor deleted", name, sid)
     return go(f"/schemes/{sid}?tab=monitors")
+
+
+@router.post("/schemes/{sid}/run-all")
+async def run_all(sid: int, request: Request, user: User = Depends(get_user), db: Session = Depends(get_db)):
+    own_scheme(db, user, sid)
+    ids = [i for (i,) in db.query(Monitor.id).filter(Monitor.scheme_id == sid, Monitor.enabled.is_(True))]
+    log(db, user, "Run all", f"{len(ids)} checks", sid)
+    await asyncio.gather(*[scheduler.run_and_record(i, request.app.state.tunnels) for i in ids])
+    return go(f"/schemes/{sid}?tab=executions")
 
 
 @router.post("/schemes/{sid}/monitors/{mid}/run")
