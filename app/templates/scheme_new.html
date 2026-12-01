@@ -1,9 +1,0 @@
-{% extends "base.html" %}{% block title %}Add application - Sentinel{% endblock %}
-{% block content %}<h1>Add application</h1><p class="sub" style="margin-top:4px">Two fields are enough. You choose how to connect on the next screen.</p>
-<form method="post" action="/schemes" class="panel" style="margin-top:20px;max-width:640px">
-<label for="name" style="margin-top:0">Application name</label><input id="name" name="name" required maxlength="120" placeholder="ShopFlow">
-<label for="base_url">Web address (optional)</label><input id="base_url" name="base_url" placeholder="https://shopflow.example.com">
-<p class="sub" style="margin:4px 0 0">If it has a public address, Sentinel adds a first check for you. Leave it empty for an app that only runs on your computer.</p>
-<div class="row"><div><label for="environment">Environment</label><select id="environment" name="environment"><option>Production</option><option>Staging</option><option>Development</option></select></div>
-<div><label for="app_type">Type</label><select id="app_type" name="app_type"><option>Web</option><option>Mobile</option></select></div></div>
-<p style="margin-bottom:0"><button>Create and continue</button></p></form>{% endblock %}

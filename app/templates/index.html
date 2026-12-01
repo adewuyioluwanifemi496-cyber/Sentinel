@@ -1,8 +1,0 @@
-{% extends "base.html" %}{% from "_macros.html" import badge %}{% block title %}Applications - Sentinel{% endblock %}
-{% block content %}
-<div class="head"><div><h1>Applications</h1><p class="sub">Each application and environment is watched separately.</p></div><a class="btn" href="/schemes/new">Add application</a></div>
-{% if rows %}<div class="scroll" style="margin-top:22px"><table class="grid"><thead><tr><th>Application</th><th>Status</th><th>Checks passing</th><th>Open incidents</th><th>Last signal</th></tr></thead><tbody>
-{% for r in rows %}<tr><td><a href="/schemes/{{ r.s.id }}"><strong>{{ r.s.name }}</strong></a><div class="sub">{{ r.s.environment }}, {{ r.s.app_type|lower }}</div></td>
-<td>{{ badge(r.label) }}</td><td>{{ r.passing }} of {{ r.monitors }}</td><td>{{ r.open }}</td><td class="sub">{{ r.s.last_heartbeat|ago }}</td></tr>{% endfor %}</tbody></table></div>
-{% else %}<div class="panel flat" style="margin-top:22px"><h3>Add your first application</h3><p>Paste its web address and Sentinel starts checking it straight away. Nothing to install.</p><a class="btn" href="/schemes/new">Add application</a></div>{% endif %}
-{% endblock %}
