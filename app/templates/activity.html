@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Account activity - Sentinel{% endblock %}
+{% block content %}<h1>Account activity</h1><p class="sub" style="margin:4px 0 20px">Sign-ins, changes you made, and what your connected apps did. The newest 200 events.</p>
+{% if rows %}<div class="scroll"><table class="grid"><thead><tr><th>Time</th><th>Who</th><th>What happened</th><th>Application</th></tr></thead><tbody>
+{% for a in rows %}<tr><td class="mono">{{ a.ts|fmt }}</td><td>{{ a.actor }}</td><td>{{ a.action }}{% if a.detail %}<div class="sub">{{ a.detail }}</div>{% endif %}</td><td class="sub">{{ names.get(a.scheme_id, '') }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="panel">Nothing recorded yet.</div>{% endif %}{% endblock %}
