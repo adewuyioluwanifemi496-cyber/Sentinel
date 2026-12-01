@@ -6,13 +6,14 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from . import routes_api, routes_tunnel, routes_ui, scheduler
-from .db import Base, engine
+from .db import Base, engine, ensure_columns
 from .tunnel import TunnelManager
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(engine)  # V1: no migrations yet (see docs: Alembic is the next step)
+    Base.metadata.create_all(engine)
+    ensure_columns()  # adds new columns to databases created by an older version
     app.state.tunnels = TunnelManager()
     task = asyncio.create_task(scheduler.loop(app.state.tunnels))
     yield

@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from . import alerts, incidents
+from . import alerts, audit, incidents
 from .db import get_db
 from .models import LogEntry, Scheme, utcnow
 from .security import hash_key, redact, redact_str
@@ -40,6 +40,9 @@ def scheme_from_key(request: Request, db: Session = Depends(get_db)) -> Scheme:
     if not s:
         old = db.query(Scheme).filter(Scheme.revoked_key_hash == h).first()
         if old:
+            if old.status != "Authentication Failed":
+                audit.record(db, "Revoked key used", "A connection attempt used a key that was regenerated",
+                             scheme_id=old.id, user_id=old.user_id, actor="unknown client")
             old.status = "Authentication Failed"
             db.commit()
         raise HTTPException(401, "Invalid or revoked connection key")
@@ -80,6 +83,8 @@ def connect(body: ConnectIn, bg: BackgroundTasks, s: Scheme = Depends(scheme_fro
         s.heartbeat_interval = body.heartbeat_interval
     s.last_connected = utcnow()
     _mark_alive(db, s, bg)
+    audit.record(db, "SDK connected", f"{body.app_identity or 'unknown app'}, SDK {body.sdk_version or '?'}",
+                 scheme_id=s.id, user_id=s.user_id, actor="sdk")
     return {"status": "connected", "scheme": s.name, "environment": s.environment, "heartbeat_interval": s.heartbeat_interval}
 
 

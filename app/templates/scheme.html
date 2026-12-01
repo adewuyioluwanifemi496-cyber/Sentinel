@@ -1,39 +1,67 @@
-{% extends "base.html" %}{% from "_macros.html" import dot, pulse %}{% block title %}{{ s.name }} - Sentinel{% endblock %}
+{% extends "base.html" %}{% from "_macros.html" import badge, pulse, spark %}{% block title %}{{ s.name }} - Sentinel{% endblock %}
 {% block content %}
-<div class="head"><div><h1>{{ s.name }}</h1><p class="sub">{{ s.app_name }}, {{ s.app_type|lower }}, {{ s.environment|lower }}{% if s.base_url %}, {{ s.base_url }}{% endif %}</p></div>
-<div>{{ dot(s.status) }}</div></div>
+<div class="head"><div class="title"><h1>{{ s.name }}</h1>{{ badge(label) }}</div>
+<a class="btn ghost" href="/schemes/{{ s.id }}/connect">How to connect</a></div>
+<p class="sub" style="margin-top:6px">{{ s.environment }}, {{ s.app_type|lower }}{% if s.base_url %}, <span class="mono">{{ s.base_url }}</span>{% endif %}</p>
 <nav class="tabs" aria-label="Sections">
-{% for t,label in [('overview','Overview'),('monitors','Monitors'),('executions','Executions'),('logs','Logs'),('incidents','Incidents'),('integrations','Integrations')] %}
-<a href="/schemes/{{ s.id }}?tab={{ t }}" class="{{ 'on' if tab == t }}">{{ label }}</a>{% endfor %}</nav>
+{% for t,lbl in [('overview','Overview'),('monitors','Monitors'),('executions','Executions'),('logs','Logs'),('incidents','Incidents'),('activity','Activity'),('integrations','Integrations')] %}
+<a href="/schemes/{{ s.id }}?tab={{ t }}" class="{{ 'on' if tab == t }}">{{ lbl }}</a>{% endfor %}</nav>
 
 {% if tab == 'overview' %}
+<p class="hero">{{ hero }}</p>
 <dl class="facts">
 <div><dt>Availability, 24h</dt><dd>{{ '%.1f%%'|format(stats.availability) if stats.availability is not none else 'no data' }}</dd></div>
 <div><dt>Response p50</dt><dd>{{ stats.p50 ~ ' ms' if stats.p50 is not none else 'no data' }}</dd></div>
 <div><dt>p95</dt><dd>{{ stats.p95 ~ ' ms' if stats.p95 is not none else 'no data' }}</dd></div>
 <div><dt>p99</dt><dd>{{ stats.p99 ~ ' ms' if stats.p99 is not none else 'no data' }}</dd></div>
-<div><dt>Error rate, 24h</dt><dd>{{ '%.1f%%'|format(stats.error_rate) if stats.error_rate is not none else 'no data' }}</dd></div></dl>
+<div><dt>Error rate, 24h</dt><dd>{{ '%.1f%%'|format(stats.error_rate) if stats.error_rate is not none else 'no data' }}</dd></div>
+<div><dt>Open incidents</dt><dd>{{ open_count }}</dd></div></dl>
+<div class="chart"><div class="sub" style="margin-bottom:4px">Response time across the last 120 checks</div>
+{% if chart %}<svg viewBox="0 0 720 120" preserveAspectRatio="none" role="img" aria-label="Response time trend"><polyline points="{{ chart }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+<div class="axis"><span>older</span><span>slowest {{ chart_max }} ms</span><span>newest</span></div>{% else %}<div class="sub" style="padding:30px 0">The chart appears after a few checks have run.</div>{% endif %}</div>
 <h2>Monitors</h2>
-{% if monitors %}<div class="scroll"><table class="grid"><tbody>{% for m in monitors %}<tr><td>{{ m.name }}<div class="sub mono">{{ m.method }} {{ m.target }}</div></td><td>{{ pulse(m.recent) }}</td><td>{% if m.last_ok is none %}not run yet{% elif m.last_ok %}{{ dot('Passed') }}{% else %}{{ dot('Failed') }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
-{% else %}<div class="panel">No monitors yet. <a href="/schemes/{{ s.id }}?tab=monitors">Add a monitor</a> to start checking this application.</div>{% endif %}
+{% if monitors %}<div class="scroll"><table class="grid"><thead><tr><th>Monitor</th><th>Last 48 checks</th><th>Response time</th><th>Latest</th></tr></thead><tbody>{% for m in monitors %}<tr><td>{{ m.name }}<div class="sub mono">{{ m.target if m.kind == 'flow' else m.method ~ ' ' ~ m.target }}</div></td><td>{{ pulse(m.recent) }}</td><td>{{ spark(m.spark) }}</td><td>{% if m.last_ok is none %}<span class="sub">not run yet</span>{% elif m.last_ok %}{{ badge('Passed') }}{% else %}{{ badge('Failed') }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="panel flat">No monitors yet. <a href="/schemes/{{ s.id }}?tab=monitors">Add a monitor</a> to start checking this application.</div>{% endif %}
 <h2>Recent incidents</h2>
-{% if recent_incidents %}<div class="scroll"><table class="grid"><tbody>{% for i in recent_incidents %}<tr><td>{{ dot(i.severity) }}</td><td>{{ i.title }}</td><td>{{ i.status }}</td><td class="sub">{{ i.last_seen|ago }}</td></tr>{% endfor %}</tbody></table></div>
+{% if recent_incidents %}<div class="scroll"><table class="grid"><tbody>{% for i in recent_incidents %}<tr><td>{{ badge(i.severity) }}</td><td>{{ i.title }}</td><td>{{ badge(i.status) }}</td><td class="sub">{{ i.last_seen|ago }}</td></tr>{% endfor %}</tbody></table></div>
 {% else %}<div class="panel">No incidents.</div>{% endif %}
 
 {% elif tab == 'monitors' %}
-<form method="post" action="/schemes/{{ s.id }}/monitors" class="panel"><h3>Add a monitor</h3>
+<form method="post" action="/schemes/{{ s.id }}/monitors" class="panel"><h3>Add a check</h3>
+<p class="sub" style="margin:0">One request, judged against what you expect.</p>
 <div class="row"><div><label for="mname">Name</label><input id="mname" name="name" required placeholder="List users"></div>
-<div><label for="mtarget">URL or path</label><input id="mtarget" name="target" required placeholder="/api/users"></div>
+<div><label for="mtarget">Address or path</label><input id="mtarget" name="target" required placeholder="/api/users"></div>
 <div><label for="mmethod">Method</label><select id="mmethod" name="method"><option>GET</option><option>HEAD</option><option>POST</option></select></div></div>
 <div class="row"><div><label for="mstatus">Expected status</label><input id="mstatus" name="expected_status" type="number" value="200"></div>
-<div><label for="mms">Max response time (ms)</label><input id="mms" name="max_ms" type="number" value="1500"></div>
+<div><label for="mms">Slowest allowed (ms)</label><input id="mms" name="max_ms" type="number" value="1500"></div>
 <div><label for="mfield">Required JSON field</label><input id="mfield" name="expected_field" placeholder="users"></div>
 <div><label for="mct">Content type contains</label><input id="mct" name="expected_content_type" placeholder="application/json"></div>
 <div><label for="mint">Check every (seconds)</label><input id="mint" name="interval_seconds" type="number" value="300" min="30"></div></div>
-<p class="sub">A path like /api/users is checked against the base URL, or through the tunnel if no base URL is set.</p><p><button>Add monitor</button></p></form>
+<details style="margin-top:12px"><summary>Headers and request body (optional)</summary>
+<label for="mh">Headers, as JSON</label><textarea id="mh" name="headers" rows="2" placeholder='{"Authorization": "Bearer your-test-token"}'></textarea>
+<label for="mb">Request body</label><textarea id="mb" name="body" rows="3" placeholder='{"email": "demo@example.com"}'></textarea>
+<p class="sub">Stored in Sentinel's database so the check can repeat. Use a test account or token, not a real admin key. Values are never shown in reports.</p></details>
+<p style="margin-bottom:0"><button>Add check</button></p></form>
+
+<form method="post" action="/schemes/{{ s.id }}/flows" class="panel"><h3>Add a flow</h3>
+<p class="sub" style="margin:0">Several requests in order. A value from one response, like a login token, can be used in the next as <span class="mono">&#123;&#123;token&#125;&#125;</span>.</p>
+<div class="row"><div><label for="fname">Name</label><input id="fname" name="name" required placeholder="Log in, then load profile"></div>
+<div><label for="fint">Run every (seconds)</label><input id="fint" name="interval_seconds" type="number" value="300" min="30"></div></div>
+<label for="fsteps">Steps, as JSON (up to 10)</label>
+<textarea id="fsteps" name="steps" rows="12">{% raw %}[
+  {"name": "Log in", "method": "POST", "path": "/api/login",
+   "json": {"email": "demo@example.com", "password": "demo-password"},
+   "expect_status": 200, "extract": {"token": "token"}},
+  {"name": "Load profile", "method": "GET", "path": "/api/me",
+   "headers": {"Authorization": "Bearer {{token}}"},
+   "expect_status": 200, "expect_field": "email"}
+]{% endraw %}</textarea>
+<p class="sub">Each step can set: name, method, path (or url), headers, json or body, expect_status, expect_field, expect_content_type, max_ms, and extract. Use a dedicated test account. Request bodies are stored but never shown in reports.</p>
+<p style="margin-bottom:0"><button>Add flow</button></p></form>
+
 {% if monitors %}<div class="scroll"><table class="grid"><thead><tr><th>Monitor</th><th>Rules</th><th>Every</th><th></th></tr></thead><tbody>
-{% for m in monitors %}<tr><td>{{ m.name }}<div class="sub mono">{{ m.method }} {{ m.target }}</div></td>
-<td class="sub">status {{ m.expected_status }}, under {{ m.max_ms }} ms{% if m.expected_field %}, field {{ m.expected_field }}{% endif %}{% if m.expected_content_type %}, {{ m.expected_content_type }}{% endif %}</td>
+{% for m in monitors %}<tr><td>{{ m.name }}<div class="sub mono">{{ m.target if m.kind == 'flow' else m.method ~ ' ' ~ m.target }}</div></td>
+<td class="sub">{% if m.kind == 'flow' %}{{ m.step_names|join(' → ') }}{% else %}status {{ m.expected_status }}, under {{ m.max_ms }} ms{% if m.expected_field %}, field {{ m.expected_field }}{% endif %}{% if m.expected_content_type %}, {{ m.expected_content_type }}{% endif %}{% if m.header_names %}<br>sends headers: {{ m.header_names }}{% endif %}{% if m.body %}<br>sends a request body{% endif %}{% endif %}</td>
 <td>{{ m.interval_seconds }}s</td><td>
 <form class="inline" method="post" action="/schemes/{{ s.id }}/monitors/{{ m.id }}/run"><button class="small">Run now</button></form>
 <form class="inline" method="post" action="/schemes/{{ s.id }}/monitors/{{ m.id }}/toggle"><button class="small ghost">{{ 'Pause' if m.enabled else 'Resume' }}</button></form>
@@ -41,47 +69,56 @@
 
 {% elif tab == 'executions' %}
 <p><a href="/schemes/{{ s.id }}/export/checks.csv">Export CSV</a></p>
-{% if results %}<div class="scroll"><table class="grid"><thead><tr><th>Time</th><th>Monitor</th><th>Result</th><th>Status</th><th>Duration</th><th>Detail</th></tr></thead><tbody>
-{% for r,name in results %}<tr><td class="mono">{{ r.ts|fmt }}</td><td>{{ name }}</td><td>{{ dot('Passed' if r.ok else 'Failed') }}</td><td>{{ r.status_code or '-' }}</td><td>{{ r.duration_ms ~ ' ms' if r.duration_ms is not none else '-' }}</td><td class="sub">{{ r.error or '' }}</td></tr>{% endfor %}</tbody></table></div>
+{% if results %}<div class="scroll"><table class="grid"><thead><tr><th>Execution</th><th>Time</th><th>Monitor</th><th>Result</th><th>Status</th><th>Duration</th><th>Reason</th></tr></thead><tbody>
+{% for r,name,d in results %}<tr><td class="mono">EX-{{ r.id }}</td><td class="mono">{{ r.ts|fmt }}</td><td>{{ name }}</td><td>{{ badge('Passed' if r.ok else 'Failed') }}</td><td>{{ r.status_code or '-' }}</td><td>{{ r.duration_ms ~ ' ms' if r.duration_ms is not none else '-' }}</td><td class="sub">{{ r.error or '' }}</td></tr>
+{% if d %}<tr class="detail"><td colspan="7"><details><summary>What was expected and what happened</summary>
+{% for st in d.steps %}<div class="step"><strong>{{ loop.index }}. {{ st.name }}</strong> {{ badge('Passed' if st.ok else 'Failed') }}
+<div class="mono">{{ st.method }} {{ st.target }}</div>
+<dl class="ea"><dt>Expected</dt><dd>{{ st.expected }}</dd>
+<dt>Actual</dt><dd>{% if st.status is not none %}status {{ st.status }}, {{ st.ms }} ms, {{ st.content_type or 'no content type' }}{% else %}no response{% endif %}</dd>
+{% if st.error %}<dt>Problem</dt><dd>{{ st.error }}</dd>{% endif %}
+{% if st.request_headers %}<dt>Sent</dt><dd>headers {{ st.request_headers|join(', ') }} (values hidden)</dd>{% endif %}</dl>
+{% if st.body %}<pre>{{ st.body }}</pre>{% endif %}</div>{% endfor %}</details></td></tr>{% endif %}{% endfor %}</tbody></table></div>
 {% else %}<div class="panel">No checks have run yet.</div>{% endif %}
 
 {% elif tab == 'logs' %}
 <form method="get" class="panel" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><input type="hidden" name="tab" value="logs">
-<div><label for="lv">Level</label><select id="lv" name="level"><option value="">All</option>{% for l in ['DEBUG','INFO','WARNING','ERROR','CRITICAL'] %}<option {{ 'selected' if level == l }}>{{ l }}</option>{% endfor %}</select></div>
-<div style="flex:1;min-width:180px"><label for="lq">Search message or correlation ID</label><input id="lq" name="q" value="{{ q }}"></div><button>Filter</button>
+<div><label for="lv" style="margin-top:0">Level</label><select id="lv" name="level"><option value="">All</option>{% for l in ['DEBUG','INFO','WARNING','ERROR','CRITICAL'] %}<option {{ 'selected' if level == l }}>{{ l }}</option>{% endfor %}</select></div>
+<div style="flex:1;min-width:180px"><label for="lq" style="margin-top:0">Search message or correlation ID</label><input id="lq" name="q" value="{{ q }}"></div><button>Filter</button>
 <a href="/schemes/{{ s.id }}/export/logs.csv">Export CSV</a></form>
 {% if logs %}<div class="scroll"><table class="grid"><tbody>{% for l in logs %}<tr><td class="mono">{{ l.ts|fmt }}</td><td class="mono log-{{ l.level }}">{{ l.level }}</td><td>{{ l.message }}{% if l.meta %}<div class="sub mono">{{ l.meta }}</div>{% endif %}{% if l.correlation_id %}<div class="sub mono">correlation {{ l.correlation_id }}</div>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
-{% else %}<div class="panel">No logs yet. Send one with <span class="mono">sentinel.log(...)</span> after connecting the SDK.</div>{% endif %}
+{% else %}<div class="panel">No logs yet. Send one with <span class="mono">sentinel.log(...)</span> after connecting an SDK. <a href="/schemes/{{ s.id }}/connect">How to connect</a></div>{% endif %}
 
 {% elif tab == 'incidents' %}
 <p><a href="/schemes/{{ s.id }}/export/incidents.csv">Export CSV</a></p>
-{% for i in incidents %}<div class="panel"><div class="head" style="margin:0"><div><h3>{{ dot(i.severity) }} {{ i.title }}</h3>
-<div class="sub">Incident {{ i.id }}, first seen {{ i.first_seen|fmt }}, last seen {{ i.last_seen|fmt }}, {{ i.count }} occurrence{{ '' if i.count == 1 else 's' }}</div></div><div>{{ dot(i.status) }}</div></div>
+{% for i in incidents %}<div class="panel"><div class="head"><div><h3>{{ i.title }}</h3>
+<div class="sub">Incident {{ i.id }}, first seen {{ i.first_seen|fmt }}, last seen {{ i.last_seen|fmt }}, {{ i.count }} occurrence{{ '' if i.count == 1 else 's' }}</div></div><div>{{ badge(i.severity) }} {{ badge(i.status) }}</div></div>
 {% if i.notes %}<pre>{{ i.notes }}</pre>{% endif %}
 <form method="post" action="/schemes/{{ s.id }}/incidents/{{ i.id }}" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
 <select name="status" aria-label="Status" style="width:auto">{% for st in ['Open','Acknowledged','Investigating','Resolved'] %}<option {{ 'selected' if i.status == st }}>{{ st }}</option>{% endfor %}</select>
 <input name="notes" placeholder="Add a resolution note" aria-label="Note" style="flex:1;min-width:180px"><button class="small">Update</button></form></div>
 {% else %}<div class="panel">No incidents.</div>{% endfor %}
 
+{% elif tab == 'activity' %}
+<p><a href="/schemes/{{ s.id }}/export/activity.csv">Export CSV</a></p>
+{% if activity %}<div class="scroll"><table class="grid"><thead><tr><th>Time</th><th>Who</th><th>What happened</th></tr></thead><tbody>
+{% for a in activity %}<tr><td class="mono">{{ a.ts|fmt }}</td><td>{{ a.actor }}</td><td>{{ a.action }}{% if a.detail %}<div class="sub">{{ a.detail }}</div>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="panel">Nothing recorded yet.</div>{% endif %}
+
 {% elif tab == 'integrations' %}
 <div class="panel"><h3>Connection</h3>
-<p>Status: {{ dot(s.status) }}. Key ending <span class="mono">{{ s.key_hint }}</span>. Last connected {{ s.last_connected|fmt }}, last signal {{ s.last_heartbeat|ago }}.{% if s.app_identity %} App identity {{ s.app_identity }}, SDK {{ s.sdk_version }}.{% endif %}</p>
+<p>Key ending <span class="mono">{{ s.key_hint }}</span>. Last connected {{ s.last_connected|fmt }}, last signal {{ s.last_heartbeat|ago }}.{% if s.app_identity %} App identity {{ s.app_identity }}, SDK {{ s.sdk_version }}.{% endif %}</p>
 <form class="inline" method="post" action="/schemes/{{ s.id }}/regenerate-key"><button class="small danger">Revoke and regenerate key</button></form>
 <form class="inline" method="post" action="/schemes/{{ s.id }}/suspend"><button class="small ghost">{{ 'Resume connection' if s.suspended else 'Suspend connection' }}</button></form>
 <form class="inline" method="post" action="/schemes/{{ s.id }}/delete" onsubmit="return confirm('Delete this application and all its data?')"><button class="small danger">Delete application</button></form></div>
 
 <div class="panel"><h3>Remote access tunnel</h3>
-<p>Status: {{ dot(s.tunnel_status) }}</p>
-{% if s.tunnel_created %}<dl class="sub" style="margin:0"><dt>Remote access URL (owner login or worker token required)</dt><dd class="mono"><a href="{{ public_url }}/t/{{ s.tunnel_id }}/">{{ public_url }}/t/{{ s.tunnel_id }}/</a></dd>
-<dt>Local target</dt><dd class="mono">{{ s.tunnel_target }}</dd><dt>Agent version</dt><dd>{{ s.tunnel_agent_version }}</dd><dt>Tunnel created</dt><dd>{{ s.tunnel_created|fmt }}</dd><dt>Last tunnel heartbeat</dt><dd>{{ s.tunnel_last_seen|fmt }}</dd></dl>
+<p>Status: {{ badge(s.tunnel_status) }}</p>
+{% if s.tunnel_created %}<dl class="ea" style="grid-template-columns:150px 1fr"><dt>Remote URL</dt><dd class="mono"><a href="{{ public_url }}/t/{{ s.tunnel_id }}/">{{ public_url }}/t/{{ s.tunnel_id }}/</a></dd>
+<dt>Local target</dt><dd class="mono">{{ s.tunnel_target }}</dd><dt>Agent version</dt><dd>{{ s.tunnel_agent_version }}</dd><dt>Created</dt><dd>{{ s.tunnel_created|fmt }}</dd><dt>Last heartbeat</dt><dd>{{ s.tunnel_last_seen|fmt }}</dd></dl>
 <form method="post" action="/schemes/{{ s.id }}/tunnel/disconnect"><button class="small ghost">Disconnect tunnel</button></form>
-{% else %}<p class="sub">No agent has connected yet.</p>{% endif %}
-<pre>pip install websockets httpx
-export SENTINEL_CONNECTION_KEY=&lt;your 40-character key&gt;
-export SENTINEL_URL={{ public_url }}
-export SENTINEL_TARGET=http://127.0.0.1:5000
-python sentinel_agent.py</pre>
-<a href="/download/sentinel_agent.py">Download sentinel_agent.py</a>, <a href="/download/sentinel.py">download sentinel.py (SDK)</a></div>
+{% else %}<p class="sub">No agent has connected yet. <a href="/schemes/{{ s.id }}/connect">Show the setup steps</a></p>{% endif %}
+<p class="sub">Downloads: <a href="/download/sentinel_agent.py">sentinel_agent.py</a>, <a href="/download/sentinel.py">sentinel.py (Python SDK)</a>, <a href="/download/sentinel.mjs">sentinel.mjs (JavaScript SDK)</a></p></div>
 
 <div class="panel"><h3>Alert channels</h3>
 {% for c in channels %}<p><strong>{{ c.kind }}</strong> <span class="mono">{{ c.target }}</span> <form class="inline" method="post" action="/schemes/{{ s.id }}/channels/{{ c.id }}/delete"><button class="small ghost">Remove</button></form></p>{% else %}<p class="sub">No channels. Incidents still appear on the dashboard.</p>{% endfor %}

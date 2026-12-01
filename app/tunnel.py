@@ -8,6 +8,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 from .db import SessionLocal
 from .models import Scheme, utcnow
+from . import audit
 from .security import hash_key
 
 
@@ -37,6 +38,13 @@ def _lookup(key: str):
                 db.commit()
             return None
         return {"id": s.id, "suspended": s.suspended, "tunnel_id": s.tunnel_id, "app_name": s.app_name}
+
+
+def _audit(scheme_id: int, action: str, detail: str = ""):
+    with SessionLocal() as db:
+        s = db.get(Scheme, scheme_id)
+        if s:
+            audit.record(db, action, detail, scheme_id=scheme_id, user_id=s.user_id, actor="agent")
 
 
 def set_tunnel_state(scheme_id: int, status: str, target=None, agent_version=None):
@@ -92,6 +100,7 @@ class TunnelManager:
             except Exception:
                 pass
         await asyncio.to_thread(set_tunnel_state, sid, "Active", msg.get("target"), msg.get("agent_version"))
+        await asyncio.to_thread(_audit, sid, "Tunnel connected", f"target {msg.get('target')}, agent {msg.get('agent_version')}")
         from . import config
         await conn.send({"type": "ready", "app_name": info["app_name"],
                          "url": f"{config.PUBLIC_URL}/t/{info['tunnel_id']}/"})
@@ -115,6 +124,7 @@ class TunnelManager:
             if self.conns.get(sid) is conn:
                 del self.conns[sid]
                 await asyncio.to_thread(set_tunnel_state, sid, "Disconnected")
+                await asyncio.to_thread(_audit, sid, "Tunnel disconnected")
 
     async def forward(self, scheme_id: int, method: str, path: str, headers=None, body: bytes = b"", timeout: float = 30):
         conn = self.conns.get(scheme_id)

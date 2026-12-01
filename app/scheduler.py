@@ -1,5 +1,6 @@
 """Background loop: runs due monitors, detects missed heartbeats, prunes old data."""
 import asyncio
+import json
 import logging
 from datetime import timedelta
 
@@ -18,7 +19,8 @@ def _record(monitor_id: int, r: dict):
         s = db.get(Scheme, m.scheme_id)
         now = utcnow()
         db.add(CheckResult(monitor_id=m.id, scheme_id=s.id, ts=now, ok=r["ok"], status_code=r["status_code"],
-                           duration_ms=r["duration_ms"], error=r["error"]))
+                           duration_ms=r["duration_ms"], error=r["error"],
+                           detail=json.dumps(r.get("detail")) if r.get("detail") else None))
         m.last_run, m.last_ok = now, r["ok"]
         m.consecutive_failures = 0 if r["ok"] else m.consecutive_failures + 1
         db.commit()
@@ -48,7 +50,7 @@ async def run_and_record(monitor_id: int, tunnels):
     try:
         result = await checks.execute(m, s, tunnels)
     except Exception as e:  # noqa: BLE001  (a bug in one check must not kill the scheduler)
-        result = dict(ok=False, status_code=None, duration_ms=None, error=f"Internal error: {type(e).__name__}", severity="Warning")
+        result = dict(ok=False, status_code=None, duration_ms=None, error=f"Internal error: {type(e).__name__}", severity="Warning", detail=None)
     await asyncio.to_thread(_record, monitor_id, result)
 
 

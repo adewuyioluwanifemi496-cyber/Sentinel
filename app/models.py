@@ -70,6 +70,10 @@ class Monitor(Base):
     last_run: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_ok: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    headers: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON object of request headers
+    body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    kind: Mapped[str | None] = mapped_column(String(10), nullable=True, default="http")  # http | flow
+    steps: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON list, for flows
 
 
 class CheckResult(Base):
@@ -82,6 +86,7 @@ class CheckResult(Base):
     status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON: per-step expected vs actual
     __table_args__ = (Index("ix_check_monitor_ts", "monitor_id", "ts"), Index("ix_check_scheme_ts", "scheme_id", "ts"))
 
 
@@ -120,3 +125,15 @@ class AlertChannel(Base):
     scheme_id: Mapped[int] = mapped_column(Integer, index=True)
     kind: Mapped[str] = mapped_column(String(20))  # email | slack | discord | teams | webhook
     target: Mapped[str] = mapped_column(String(500))
+
+
+class Activity(Base):
+    """Audit log: who did what, and what the SDK/agent did."""
+    __tablename__ = "activity"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    scheme_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    actor: Mapped[str] = mapped_column(String(255), default="system")
+    action: Mapped[str] = mapped_column(String(80))
+    detail: Mapped[str | None] = mapped_column(String(500), nullable=True)
